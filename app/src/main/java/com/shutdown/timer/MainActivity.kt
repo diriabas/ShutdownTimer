@@ -46,9 +46,10 @@ class MainActivity : Activity() {
 
     private val palettes = arrayOf(
         Palette(0xFF252A32.toInt(), 0xFF343B46.toInt(), 0xFF5486C8.toInt(), Color.WHITE, 0xFFB8C0CC.toInt(), 0xFF424B58.toInt()),
-        Palette(0xFFF0F2F5.toInt(), Color.WHITE, 0xFF64748B.toInt(), 0xFF202833.toInt(), 0xFF687383.toInt(), 0xFFE8ECF1.toInt()),
         Palette(0xFF10243A.toInt(), 0xFF1B3552.toInt(), 0xFF4A9BE8.toInt(), Color.WHITE, 0xFFB8CDE2.toInt(), 0xFF274766.toInt()),
-        Palette(0xFFEAF4FC.toInt(), Color.WHITE, 0xFF3184C6.toInt(), 0xFF17324A.toInt(), 0xFF617D94.toInt(), 0xFFDCEBF7.toInt())
+        Palette(0xFFEAF4FC.toInt(), Color.WHITE, 0xFF3184C6.toInt(), 0xFF17324A.toInt(), 0xFF617D94.toInt(), 0xFFDCEBF7.toInt()),
+        Palette(0xFF10291F.toInt(), 0xFF1C4432.toInt(), 0xFF45B77A.toInt(), Color.WHITE, 0xFFB6D8C4.toInt(), 0xFF285A42.toInt()),
+        Palette(0xFF101D2A.toInt(), 0x663B617A, 0xFF72C8E8.toInt(), Color.WHITE, 0xFFC0D8E5.toInt(), 0x665A7D91)
     )
     private val palette: Palette get() = palettes[themeIndex]
 
@@ -96,15 +97,35 @@ class MainActivity : Activity() {
         TextView(this).apply {
             text = caption
             textSize = 15f
-            setTextColor(Color.WHITE)
+            setTextColor(palette.text)
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
-            background = rounded(color, 15)
-            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    blend(palette.surface, Color.WHITE, 0.10f),
+                    palette.surface,
+                    blend(palette.surface, Color.BLACK, 0.12f)
+                )
+            ).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), blend(palette.accent, Color.WHITE, 0.28f))
+            }
+            elevation = dp(3).toFloat()
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
         }
+
+    private fun blend(base: Int, overlay: Int, amount: Float): Int {
+        val inverse = 1f - amount
+        val a = Color.alpha(base)
+        val r = (Color.red(base) * inverse + Color.red(overlay) * amount).toInt()
+        val g = (Color.green(base) * inverse + Color.green(overlay) * amount).toInt()
+        val b = (Color.blue(base) * inverse + Color.blue(overlay) * amount).toInt()
+        return Color.argb(a, r, g, b)
+    }
 
     private fun buildUi() {
         val p = palette
@@ -163,7 +184,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val pause = makeButton("Пауза / Продолжить", p.input) { togglePause() }
-        val cancel = makeButton("Отменить", 0xFFB94D55.toInt()) { cancelTimer() }
+        val cancel = makeButton("Отменить", p.surface) { cancelTimer() }
         controls.addView(pause, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         controls.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
@@ -173,7 +194,7 @@ class MainActivity : Activity() {
             themeIndex = (themeIndex + 1) % palettes.size
             prefs.edit().putInt("theme", themeIndex).apply()
             buildUi()
-        }.apply { setTextColor(p.text) }
+        }
         root.addView(themeButton, LinearLayout.LayoutParams(-1, -2))
         addGap(root, 8)
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
