@@ -3,18 +3,22 @@ package com.shutdown.timer
 import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import android.graphics.Color
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -24,7 +28,7 @@ class MainActivity : Activity() {
     private lateinit var daily: Switch
     private lateinit var status: TextView
     private lateinit var countdown: TextView
-    private var themeIndex = 0
+    private var themeIndex = 2
 
     private val handler = Handler(Looper.getMainLooper())
     private val countdownUpdater = object : Runnable {
@@ -34,15 +38,22 @@ class MainActivity : Activity() {
         }
     }
 
-    private val backgrounds = intArrayOf(
-        0xFF30343B.toInt(), 0xFFECEFF1.toInt(),
-        0xFF123B63.toInt(), 0xFFE3F2FD.toInt()
+    private data class Palette(
+        val background: Int, val surface: Int, val accent: Int,
+        val text: Int, val muted: Int, val input: Int
     )
-    private val foregrounds = intArrayOf(Color.WHITE, Color.BLACK, Color.WHITE, Color.BLACK)
+
+    private val palettes = arrayOf(
+        Palette(0xFF252A32.toInt(), 0xFF343B46.toInt(), 0xFF5486C8.toInt(), Color.WHITE, 0xFFB8C0CC.toInt(), 0xFF424B58.toInt()),
+        Palette(0xFFF0F2F5.toInt(), Color.WHITE, 0xFF64748B.toInt(), 0xFF202833.toInt(), 0xFF687383.toInt(), 0xFFE8ECF1.toInt()),
+        Palette(0xFF10243A.toInt(), 0xFF1B3552.toInt(), 0xFF4A9BE8.toInt(), Color.WHITE, 0xFFB8CDE2.toInt(), 0xFF274766.toInt()),
+        Palette(0xFFEAF4FC.toInt(), Color.WHITE, 0xFF3184C6.toInt(), 0xFF17324A.toInt(), 0xFF617D94.toInt(), 0xFFDCEBF7.toInt())
+    )
+    private val palette: Palette get() = palettes[themeIndex]
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        themeIndex = prefs.getInt("theme", 0)
+        themeIndex = prefs.getInt("theme", 2).coerceIn(0, palettes.lastIndex)
         buildUi()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
@@ -62,116 +73,203 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radius: Int = 20): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun text(value: String, size: Float, color: Int = palette.text, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            gravity = Gravity.CENTER
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
+
+    private fun addGap(parent: LinearLayout, height: Int) {
+        parent.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+    }
+
+    private fun makeButton(caption: String, color: Int, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = caption
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            background = rounded(color, 15)
+            setPadding(dp(12), dp(15), dp(12), dp(15))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+
     private fun buildUi() {
+        val p = palette
+        val scroll = ScrollView(this).apply {
+            setFillViewport(true)
+            setBackgroundColor(p.background)
+            clipToPadding = false
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(22, 28, 22, 20)
-            setBackgroundColor(backgrounds[themeIndex])
+            setPadding(dp(20), dp(24), dp(20), dp(28))
         }
+        scroll.addView(root)
 
-        fun label(value: String, size: Float = 17f): TextView =
-            TextView(this).apply {
-                text = value
-                textSize = size
-                setTextColor(foregrounds[themeIndex])
-                gravity = Gravity.CENTER
-                setPadding(4, 10, 4, 10)
-            }
+        root.addView(text("ТАЙМЕР", 13f, p.accent, true))
+        addGap(root, 4)
+        root.addView(text("Выключения", 28f, p.text, true))
+        root.addView(text("Установи время и следи за обратным отсчётом", 13f, p.muted))
+        addGap(root, 22)
 
-        root.addView(label("ТАЙМЕР ВЫКЛЮЧЕНИЯ", 23f))
-        root.addView(label("Укажи время до сигнала"))
-        val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        val timerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(p.surface, 24)
+            setPadding(dp(16), dp(22), dp(16), dp(22))
+        }
+        timerCard.addView(text("ОСТАЛОСЬ ВРЕМЕНИ", 12f, p.muted, true))
+        countdown = text("--:--:--", 42f, p.text, true).apply {
+            setPadding(0, dp(8), 0, dp(8))
+            letterSpacing = 0.04f
+        }
+        timerCard.addView(countdown)
+        status = text(currentStatus(), 13f, p.accent, true)
+        timerCard.addView(status)
+        root.addView(timerCard, LinearLayout.LayoutParams(-1, -2))
+        addGap(root, 18)
+
+        val setupCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(p.surface, 22)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        setupCard.addView(text("ВРЕМЯ ДО СИГНАЛА", 12f, p.muted, true))
+        addGap(setupCard, 10)
+        val timeRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            orientation = LinearLayout.HORIZONTAL
+        }
         hours = EditText(this).apply {
-            hint = "Часы"; inputType = 2; setText("0"); setEms(4); gravity = Gravity.CENTER
+            hint = "Часы"
+            inputType = 2
+            setText("0")
+            setEms(4)
+            gravity = Gravity.CENTER
+            textSize = 20f
+            setTextColor(p.text)
+            setHintTextColor(p.muted)
+            background = rounded(p.input, 12)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         minutes = EditText(this).apply {
-            hint = "Минуты"; inputType = 2; setText("30"); setEms(4); gravity = Gravity.CENTER
+            hint = "Минуты"
+            inputType = 2
+            setText("30")
+            setEms(4)
+            gravity = Gravity.CENTER
+            textSize = 20f
+            setTextColor(p.text)
+            setHintTextColor(p.muted)
+            background = rounded(p.input, 12)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         timeRow.addView(hours)
-        timeRow.addView(label(" ч "))
+        timeRow.addView(text("  ч   ", 15f, p.muted))
         timeRow.addView(minutes)
-        timeRow.addView(label(" мин"))
-        root.addView(timeRow)
-
+        timeRow.addView(text("  мин", 15f, p.muted))
+        setupCard.addView(timeRow)
+        addGap(setupCard, 12)
         daily = Switch(this).apply {
             text = "Ежедневное расписание"
-            setTextColor(foregrounds[themeIndex])
+            textSize = 14f
+            setTextColor(p.text)
             isChecked = prefs.getBoolean("daily", false)
         }
-        root.addView(daily)
+        setupCard.addView(daily)
+        root.addView(setupCard, LinearLayout.LayoutParams(-1, -2))
+        addGap(root, 16)
 
-        root.addView(label("ОСТАЛОСЬ ВРЕМЕНИ", 14f))
-        countdown = label("--:--:--", 38f).apply {
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }
-        root.addView(countdown)
+        val start = makeButton("ЗАПУСТИТЬ ТАЙМЕР", p.accent) { startTimer() }
+        root.addView(start, LinearLayout.LayoutParams(-1, -2))
+        addGap(root, 10)
 
-        status = label(if (prefs.getBoolean("paused", false)) "Таймер на паузе"
-            else if (prefs.getBoolean("scheduled", false)) "Таймер запущен"
-            else "Таймер не запущен")
-        root.addView(status)
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val pause = makeButton("Пауза / Продолжить", p.input) { togglePause() }
+        val cancel = makeButton("Отменить", 0xFFB94D55.toInt()) { cancelTimer() }
+        controls.addView(pause, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        controls.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
+        root.addView(controls, LinearLayout.LayoutParams(-1, -2))
+        addGap(root, 16)
 
-        fun addButton(caption: String, action: () -> Unit) {
-            root.addView(Button(this).apply {
-                text = caption
-                setOnClickListener { action() }
-            })
-        }
-
-        addButton("Запустить таймер") { startTimer() }
-        addButton("Пауза") {
-            if (prefs.getBoolean("scheduled", false)) {
-                val remaining = prefs.getLong("trigger_at", 0L) - System.currentTimeMillis()
-                TimerScheduler.cancel(this)
-                prefs.edit().putBoolean("daily", false)
-                    .putBoolean("paused", true)
-                    .putLong("remaining", remaining.coerceAtLeast(1000L))
-                    .apply()
-                status.text = "Пауза"
-                updateCountdown()
-            } else if (prefs.getBoolean("paused", false)) {
-                TimerScheduler.schedule(this, prefs.getLong("remaining", 60000L))
-                prefs.edit().putBoolean("paused", false).apply()
-                status.text = "Таймер продолжен"
-                updateCountdown()
-            }
-        }
-        addButton("Отменить таймер") {
-            TimerScheduler.cancel(this)
-            prefs.edit().putBoolean("paused", false).putLong("remaining", 0L).apply()
-            status.text = "Таймер отменён"
-            updateCountdown()
-        }
-        addButton("Сменить тему") {
-            themeIndex = (themeIndex + 1) % backgrounds.size
+        val themeButton = makeButton("Сменить оформление", p.surface) {
+            themeIndex = (themeIndex + 1) % palettes.size
             prefs.edit().putInt("theme", themeIndex).apply()
             buildUi()
-            updateCountdown()
-        }
-        root.addView(label("При срабатывании приложение покажет уведомление. Android не разрешает обычным приложениям выключать телефон или мобильные данные.", 12f))
-        setContentView(root)
+        }.apply { setTextColor(p.text) }
+        root.addView(themeButton, LinearLayout.LayoutParams(-1, -2))
+        addGap(root, 14)
+        root.addView(text("Android не разрешает обычным приложениям самостоятельно выключать питание телефона или мобильные данные. По окончании таймера приложение покажет уведомление.", 12f, p.muted))
+        setContentView(scroll)
         updateCountdown()
+    }
+
+    private fun currentStatus(): String = when {
+        prefs.getBoolean("paused", false) -> "НА ПАУЗЕ"
+        prefs.getBoolean("scheduled", false) && prefs.getBoolean("daily", false) -> "ЕЖЕДНЕВНОЕ РАСПИСАНИЕ"
+        prefs.getBoolean("scheduled", false) -> "ТАЙМЕР РАБОТАЕТ"
+        else -> "ТАЙМЕР НЕ ЗАПУЩЕН"
     }
 
     private fun updateCountdown() {
         if (!::countdown.isInitialized) return
+        val paused = prefs.getBoolean("paused", false)
+        val scheduled = prefs.getBoolean("scheduled", false)
         val remaining = when {
-            prefs.getBoolean("paused", false) ->
-                prefs.getLong("remaining", 0L)
-            prefs.getBoolean("scheduled", false) ->
-                prefs.getLong("trigger_at", 0L) - System.currentTimeMillis()
+            paused -> prefs.getLong("remaining", 0L)
+            scheduled -> prefs.getLong("trigger_at", 0L) - System.currentTimeMillis()
             else -> 0L
         }
-        if (!prefs.getBoolean("scheduled", false) && !prefs.getBoolean("paused", false)) {
-            countdown.text = "--:--:--"
-            return
+        countdown.text = if (!paused && !scheduled) "--:--:--" else {
+            val totalSeconds = (remaining.coerceAtLeast(0L) + 999L) / 1000L
+            val h = totalSeconds / 3600L
+            val m = (totalSeconds % 3600L) / 60L
+            val s = totalSeconds % 60L
+            String.format(Locale.getDefault(), "%02d:%02d:%02d", h, m, s)
         }
-        val totalSeconds = ((remaining.coerceAtLeast(0L) + 999L) / 1000L)
-        val h = totalSeconds / 3600L
-        val m = (totalSeconds % 3600L) / 60L
-        val s = totalSeconds % 60L
-        countdown.text = String.format(Locale.getDefault(), "%02d:%02d:%02d", h, m, s)
+        if (::status.isInitialized) status.text = currentStatus()
+    }
+
+    private fun togglePause() {
+        if (prefs.getBoolean("scheduled", false)) {
+            val remaining = prefs.getLong("trigger_at", 0L) - System.currentTimeMillis()
+            TimerScheduler.cancel(this)
+            prefs.edit().putBoolean("daily", false)
+                .putBoolean("paused", true)
+                .putLong("remaining", remaining.coerceAtLeast(1000L))
+                .apply()
+        } else if (prefs.getBoolean("paused", false)) {
+            TimerScheduler.schedule(this, prefs.getLong("remaining", 60000L))
+            prefs.edit().putBoolean("paused", false).apply()
+        } else {
+            Toast.makeText(this, "Сначала запусти таймер", Toast.LENGTH_SHORT).show()
+        }
+        updateCountdown()
+    }
+
+    private fun cancelTimer() {
+        TimerScheduler.cancel(this)
+        prefs.edit().putBoolean("paused", false).putLong("remaining", 0L).apply()
+        updateCountdown()
     }
 
     private fun startTimer() {
@@ -185,12 +283,10 @@ class MainActivity : Activity() {
         if (daily.isChecked) {
             TimePickerDialog(this, { _, hour, minute ->
                 TimerScheduler.scheduleDaily(this, hour, minute)
-                status.text = String.format(Locale.getDefault(), "Ежедневно в %02d:%02d", hour, minute)
                 updateCountdown()
             }, 23, 0, true).show()
         } else {
             TimerScheduler.schedule(this, (h * 60L + m) * 60_000L)
-            status.text = "Таймер запущен"
             updateCountdown()
         }
     }
