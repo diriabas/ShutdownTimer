@@ -218,7 +218,7 @@ class MainActivity : Activity() {
         }.apply { setTextColor(p.text) }
         root.addView(themeButton, LinearLayout.LayoutParams(-1, -2))
         addGap(root, 14)
-        root.addView(text("Android не разрешает обычным приложениям самостоятельно выключать питание телефона или мобильные данные. По окончании таймера приложение покажет уведомление.", 12f, p.muted))
+        root.addView(text("По окончании таймера приложение отключит звук музыки и видео и покажет уведомление. Звонки, будильник и уведомления останутся со своей громкостью. Android не разрешает обычным приложениям самостоятельно выключать питание телефона или интернет.", 12f, p.muted))
         addGap(root, 18)
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
         setContentView(scroll)
