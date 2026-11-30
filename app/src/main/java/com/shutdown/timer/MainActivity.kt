@@ -2,7 +2,9 @@ package com.shutdown.timer
 
 import android.app.Activity
 import android.app.TimePickerDialog
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,9 +12,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -27,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var daily: Switch
     private lateinit var status: TextView
     private lateinit var countdown: TextView
+    private lateinit var mediaAccessButton: TextView
     private var themeIndex = 2
 
     private val handler = Handler(Looper.getMainLooper())
@@ -65,6 +68,7 @@ class MainActivity : Activity() {
         super.onResume()
         handler.removeCallbacks(countdownUpdater)
         countdownUpdater.run()
+        if (::mediaAccessButton.isInitialized) updateMediaAccessButton()
     }
 
     override fun onPause() {
@@ -203,7 +207,18 @@ class MainActivity : Activity() {
         controls.addView(pause, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         controls.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 16)
+        addGap(root, 8)
+
+        mediaAccessButton = makeButton("", p.surface) {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Открой настройки доступа к уведомлениям и включи управление воспроизведением", Toast.LENGTH_LONG).show()
+            }
+        }.apply { setTextColor(p.text) }
+        root.addView(mediaAccessButton, LinearLayout.LayoutParams(-1, -2))
+        updateMediaAccessButton()
+        addGap(root, 8)
 
         val themeButton = makeButton("Сменить оформление", p.surface) {
             themeIndex = (themeIndex + 1) % palettes.size
@@ -215,6 +230,15 @@ class MainActivity : Activity() {
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
         setContentView(root)
         updateCountdown()
+    }
+
+    private fun updateMediaAccessButton() {
+        if (!::mediaAccessButton.isInitialized) return
+        mediaAccessButton.text = if (MediaSessionStopper.hasAccess(this)) {
+            "Доступ к управлению музыкой: включён"
+        } else {
+            "Разрешить остановку музыки"
+        }
     }
 
     @Suppress("DEPRECATION")
