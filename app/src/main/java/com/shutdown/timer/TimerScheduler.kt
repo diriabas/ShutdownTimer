@@ -30,6 +30,14 @@ object TimerScheduler {
             .putBoolean("scheduled", true)
             .putLong("trigger_at", triggerAt)
             .apply()
+        val serviceIntent = Intent(context, TimerForegroundService::class.java).apply {
+            action = TimerForegroundService.ACTION_START
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(serviceIntent)
+        } else {
+            context.startService(serviceIntent)
+        }
     }
 
     fun scheduleDaily(context: Context, hour: Int, minute: Int) {
@@ -56,5 +64,6 @@ object TimerScheduler {
             .putBoolean("scheduled", false)
             .putBoolean("daily", false)
             .apply()
+        context.stopService(Intent(context, TimerForegroundService::class.java))
     }
 }
