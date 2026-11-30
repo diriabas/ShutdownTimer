@@ -112,13 +112,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(p.background)
-            setPadding(dp(16), dp(30), dp(16), dp(12))
+            setPadding(dp(16), dp(48), dp(16), dp(12))
         }
 
         root.addView(text("ТАЙМЕР", 13f, p.accent, true))
         addGap(root, 4)
         root.addView(text("Выключения", 28f, p.text, true))
-        root.addView(text("Установи время и следи за обратным отсчётом", 13f, p.muted))
         addGap(root, 6)
 
         val timerCard = LinearLayout(this).apply {
