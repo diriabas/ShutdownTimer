@@ -32,28 +32,40 @@ class TimerForegroundService : Service() {
             else -> {
                 val endAt = getSharedPreferences("timer", MODE_PRIVATE)
                     .getLong("trigger_at", 0L)
-                val content = if (endAt > 0L) "Осталось: " + remainingText(endAt) else "Ожидание завершения таймера"
-                val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    Notification.Builder(this, CHANNEL_ID)
-                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                        .setContentTitle("Таймер выключения работает")
-                        .setContentText(content)
-                        .setOngoing(true)
-                        .setCategory(Notification.CATEGORY_SERVICE)
-                        .build()
-                } else {
-                    @Suppress("DEPRECATION")
-                    Notification.Builder(this)
-                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                        .setContentTitle("Таймер выключения работает")
-                        .setContentText(content)
-                        .setOngoing(true)
-                        .build()
-                }
+                val notification = buildNotification(endAt)
                 startForeground(NOTIFICATION_ID, notification)
             }
         }
         return START_STICKY
+    }
+
+    private fun buildNotification(endAt: Long): Notification {
+        val content = if (endAt > 0L) {
+            "Осталось: " + remainingText(endAt)
+        } else {
+            "Ожидание завершения таймера"
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("Таймер выключения работает")
+            .setContentText(content)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_SERVICE)
+
+        // Android updates this countdown itself, without reopening the app.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && endAt > 0L) {
+            builder.setWhen(endAt)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .setShowWhen(true)
+        }
+        return builder.build()
     }
 
     private fun remainingText(endAt: Long): String {
