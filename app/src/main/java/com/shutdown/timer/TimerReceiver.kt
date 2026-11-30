@@ -5,14 +5,11 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.os.Build
 
 class TimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        // Only mute media playback. Calls, alarms and notification volume are unchanged.
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+        val result = MediaSessionStopper.stopActivePlayback(context)
 
         val prefs = context.getSharedPreferences("timer", Context.MODE_PRIVATE)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -22,11 +19,24 @@ class TimerReceiver : BroadcastReceiver() {
                 NotificationChannel(channelId, "Таймер", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
+
+        val message = when {
+            !result.accessGranted ->
+                "Таймер завершён, но нет доступа к управлению музыкой. Разреши его в приложении."
+            result.commandsSent > 0 ->
+                "Таймер завершён. Плееру отправлена команда остановки воспроизведения."
+            result.activeSessions == 0 ->
+                "Таймер завершён. Активное воспроизведение не обнаружено."
+            else ->
+                "Таймер завершён, но плеер не поддержал команду остановки."
+        }
+
         val notification = if (Build.VERSION.SDK_INT >= 26) {
             android.app.Notification.Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle("Таймер выключения")
-                .setContentText("Время таймера истекло. Звук музыки и видео отключён.")
+                .setContentText(message)
+                .setStyle(android.app.Notification.BigTextStyle().bigText(message))
                 .setAutoCancel(true)
                 .build()
         } else {
@@ -34,7 +44,7 @@ class TimerReceiver : BroadcastReceiver() {
             android.app.Notification.Builder(context)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle("Таймер выключения")
-                .setContentText("Время таймера истекло. Звук музыки и видео отключён.")
+                .setContentText(message)
                 .setAutoCancel(true)
                 .build()
         }
