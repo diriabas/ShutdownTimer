@@ -118,7 +118,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(24), dp(20), dp(28))
+            setPadding(dp(20), dp(24), dp(20), dp(88))
         }
         scroll.addView(root)
 
