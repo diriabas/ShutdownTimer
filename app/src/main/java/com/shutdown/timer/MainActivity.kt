@@ -1,6 +1,7 @@
 package com.shutdown.timer
 
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.TimePickerDialog
 import android.content.ComponentName
 import android.content.Context
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -30,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var countdown: TextView
     private lateinit var mediaAccessButton: TextView
+    private lateinit var exactAlarmButton: TextView
     private var themeIndex = 2
 
     private val handler = Handler(Looper.getMainLooper())
@@ -69,6 +72,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(countdownUpdater)
         countdownUpdater.run()
         if (::mediaAccessButton.isInitialized) updateMediaAccessButton()
+        if (::exactAlarmButton.isInitialized) updateExactAlarmButton()
     }
 
     override fun onPause() {
@@ -209,14 +213,32 @@ class MainActivity : Activity() {
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
         addGap(root, 8)
 
+        val permissionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        exactAlarmButton = makeButton("", p.surface) {
+            openExactAlarmSettings()
+        }.apply {
+            setTextColor(p.text)
+            textSize = 12f
+            setPadding(dp(6), dp(9), dp(6), dp(9))
+        }
         mediaAccessButton = makeButton("", p.surface) {
             try {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             } catch (_: Exception) {
                 Toast.makeText(this, "Открой настройки доступа к уведомлениям и включи управление воспроизведением", Toast.LENGTH_LONG).show()
             }
-        }.apply { setTextColor(p.text) }
-        root.addView(mediaAccessButton, LinearLayout.LayoutParams(-1, -2))
+        }.apply {
+            setTextColor(p.text)
+            textSize = 12f
+            setPadding(dp(6), dp(9), dp(6), dp(9))
+        }
+        permissionsRow.addView(exactAlarmButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+        permissionsRow.addView(mediaAccessButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
+        root.addView(permissionsRow, LinearLayout.LayoutParams(-1, -2))
+        updateExactAlarmButton()
         updateMediaAccessButton()
         addGap(root, 8)
 
@@ -230,6 +252,33 @@ class MainActivity : Activity() {
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
         setContentView(root)
         updateCountdown()
+    }
+
+    private fun hasExactAlarmAccess(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarm = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return alarm.canScheduleExactAlarms()
+    }
+
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+    }
+
+    private fun updateExactAlarmButton() {
+        if (!::exactAlarmButton.isInitialized) return
+        exactAlarmButton.text = if (hasExactAlarmAccess()) {
+            "Точный таймер: включён"
+        } else {
+            "Разрешить точный таймер"
+        }
     }
 
     private fun updateMediaAccessButton() {
@@ -299,6 +348,11 @@ class MainActivity : Activity() {
     }
 
     private fun startTimer() {
+        if (!hasExactAlarmAccess()) {
+            openExactAlarmSettings()
+            Toast.makeText(this, "Разреши точные будильники и затем снова запусти таймер", Toast.LENGTH_LONG).show()
+            return
+        }
         val h = hours.text.toString().toLongOrNull() ?: 0L
         val m = minutes.text.toString().toLongOrNull() ?: 0L
         if (h < 0 || m < 0 || (h == 0L && m == 0L)) {
