@@ -6,7 +6,9 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 
 class TimerForegroundService : Service() {
     companion object {
@@ -14,6 +16,24 @@ class TimerForegroundService : Service() {
         const val ACTION_STOP = "com.shutdown.timer.action.STOP"
         private const val CHANNEL_ID = "timer_running"
         private const val NOTIFICATION_ID = 4109
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var countdownEndAt = 0L
+
+    private val countdownUpdater = object : Runnable {
+        override fun run() {
+            val endAt = getSharedPreferences("timer", MODE_PRIVATE)
+                .getLong("trigger_at", countdownEndAt)
+            countdownEndAt = endAt
+            val notification = buildNotification(endAt)
+            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(NOTIFICATION_ID, notification)
+            if (endAt > System.currentTimeMillis() &&
+                getSharedPreferences("timer", MODE_PRIVATE).getBoolean("scheduled", false)) {
+                handler.postDelayed(this, 1000L)
+            }
+        }
     }
 
     override fun onCreate() {
@@ -24,16 +44,18 @@ class TimerForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                handler.removeCallbacks(countdownUpdater)
                 @Suppress("DEPRECATION")
                 stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
             else -> {
-                val endAt = getSharedPreferences("timer", MODE_PRIVATE)
+                countdownEndAt = getSharedPreferences("timer", MODE_PRIVATE)
                     .getLong("trigger_at", 0L)
-                val notification = buildNotification(endAt)
-                startForeground(NOTIFICATION_ID, notification)
+                startForeground(NOTIFICATION_ID, buildNotification(countdownEndAt))
+                handler.removeCallbacks(countdownUpdater)
+                handler.post(countdownUpdater)
             }
         }
         return START_STICKY
@@ -51,21 +73,14 @@ class TimerForegroundService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        return builder
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Таймер выключения работает")
             .setContentText(content)
             .setOngoing(true)
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
-
-        // Android updates this countdown itself, without reopening the app.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && endAt > 0L) {
-            builder.setWhen(endAt)
-                .setUsesChronometer(true)
-                .setChronometerCountDown(true)
-                .setShowWhen(true)
-        }
-        return builder.build()
+            .build()
     }
 
     private fun remainingText(endAt: Long): String {
@@ -83,6 +98,11 @@ class TimerForegroundService : Service() {
                 NotificationChannel(CHANNEL_ID, "Работа таймера", NotificationManager.IMPORTANCE_LOW)
             )
         }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(countdownUpdater)
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
