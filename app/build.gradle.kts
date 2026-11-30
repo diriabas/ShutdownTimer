@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+val buildNumber = providers.gradleProperty("buildNumber").orNull?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.shutdown.timer"
     compileSdk = 35
@@ -9,8 +11,8 @@ android {
         applicationId = "com.shutdown.timer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
