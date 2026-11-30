@@ -58,6 +58,7 @@ class TimerReceiver : BroadcastReceiver() {
             )
         } else {
             prefs.edit().putBoolean("scheduled", false).apply()
+            context.stopService(Intent(context, TimerForegroundService::class.java))
         }
     }
 }
