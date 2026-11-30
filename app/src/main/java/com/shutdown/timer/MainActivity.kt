@@ -15,7 +15,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -102,7 +101,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
             background = rounded(color, 15)
-            setPadding(dp(12), dp(15), dp(12), dp(15))
+            setPadding(dp(10), dp(9), dp(10), dp(9))
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -110,48 +109,43 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val p = palette
-        val scroll = ScrollView(this).apply {
-            setFillViewport(true)
-            setBackgroundColor(p.background)
-            clipToPadding = false
-        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(24), dp(20), dp(88))
+            setBackgroundColor(p.background)
+            setPadding(dp(16), dp(10), dp(16), dp(12))
         }
-        scroll.addView(root)
 
         root.addView(text("ТАЙМЕР", 13f, p.accent, true))
         addGap(root, 4)
         root.addView(text("Выключения", 28f, p.text, true))
         root.addView(text("Установи время и следи за обратным отсчётом", 13f, p.muted))
-        addGap(root, 22)
+        addGap(root, 6)
 
         val timerCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = rounded(p.surface, 24)
-            setPadding(dp(16), dp(22), dp(16), dp(22))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         timerCard.addView(text("ОСТАЛОСЬ ВРЕМЕНИ", 12f, p.muted, true))
-        countdown = text("--:--:--", 42f, p.text, true).apply {
-            setPadding(0, dp(8), 0, dp(8))
+        countdown = text("--:--:--", 34f, p.text, true).apply {
+            setPadding(0, dp(3), 0, dp(3))
             letterSpacing = 0.04f
         }
         timerCard.addView(countdown)
         status = text(currentStatus(), 13f, p.accent, true)
         timerCard.addView(status)
         root.addView(timerCard, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 18)
+        addGap(root, 10)
 
         val setupCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(p.surface, 22)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         setupCard.addView(text("ВРЕМЯ ДО СИГНАЛА", 12f, p.muted, true))
-        addGap(setupCard, 10)
+        addGap(setupCard, 5)
         val timeRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
@@ -185,7 +179,7 @@ class MainActivity : Activity() {
         timeRow.addView(minutes)
         timeRow.addView(text("  мин", 15f, p.muted))
         setupCard.addView(timeRow)
-        addGap(setupCard, 12)
+        addGap(setupCard, 5)
         daily = Switch(this).apply {
             text = "Ежедневное расписание"
             textSize = 14f
@@ -194,7 +188,7 @@ class MainActivity : Activity() {
         }
         setupCard.addView(daily)
         root.addView(setupCard, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 16)
+        addGap(root, 9)
 
         val start = makeButton("ЗАПУСТИТЬ ТАЙМЕР", p.accent) { startTimer() }
         root.addView(start, LinearLayout.LayoutParams(-1, -2))
@@ -217,11 +211,9 @@ class MainActivity : Activity() {
             buildUi()
         }.apply { setTextColor(p.text) }
         root.addView(themeButton, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 14)
-        root.addView(text("По окончании таймера приложение отключит звук музыки и видео и покажет уведомление. Звонки, будильник и уведомления останутся со своей громкостью. Android не разрешает обычным приложениям самостоятельно выключать питание телефона или интернет.", 12f, p.muted))
-        addGap(root, 18)
+        addGap(root, 8)
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
-        setContentView(scroll)
+        setContentView(root)
         updateCountdown()
     }
 
