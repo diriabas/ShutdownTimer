@@ -1,6 +1,7 @@
 package com.shutdown.timer
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.AlarmManager
 import android.app.TimePickerDialog
 import android.content.ComponentName
@@ -17,7 +18,6 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -26,14 +26,13 @@ import java.util.Locale
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("timer", Context.MODE_PRIVATE) }
-    private lateinit var hours: EditText
-    private lateinit var minutes: EditText
+    private lateinit var hoursPicker: HorizontalWheelPicker
+    private lateinit var minutesPicker: HorizontalWheelPicker
     private lateinit var daily: Switch
     private lateinit var status: TextView
     private lateinit var countdown: TextView
-    private lateinit var mediaAccessButton: TextView
-    private lateinit var exactAlarmButton: TextView
     private var themeIndex = 2
+    private var permissionFlowActive = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val countdownUpdater = object : Runnable {
@@ -60,19 +59,14 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         themeIndex = prefs.getInt("theme", 2).coerceIn(0, palettes.lastIndex)
         buildUi()
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
-        }
+        window.decorView.post { maybeStartPermissionFlow() }
     }
 
     override fun onResume() {
         super.onResume()
         handler.removeCallbacks(countdownUpdater)
         countdownUpdater.run()
-        if (::mediaAccessButton.isInitialized) updateMediaAccessButton()
-        if (::exactAlarmButton.isInitialized) updateExactAlarmButton()
+        if (permissionFlowActive) continuePermissionFlow()
     }
 
     override fun onPause() {
@@ -158,34 +152,23 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
         }
-        hours = EditText(this).apply {
-            hint = "Часы"
-            inputType = 2
-            setText("0")
-            setEms(4)
+        val hourColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            textSize = 20f
-            setTextColor(p.text)
-            setHintTextColor(p.muted)
-            background = rounded(p.input, 12)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        minutes = EditText(this).apply {
-            hint = "Минуты"
-            inputType = 2
-            setText("30")
-            setEms(4)
+        val minuteColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            textSize = 20f
-            setTextColor(p.text)
-            setHintTextColor(p.muted)
-            background = rounded(p.input, 12)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        timeRow.addView(hours)
-        timeRow.addView(text("  ч   ", 15f, p.muted))
-        timeRow.addView(minutes)
-        timeRow.addView(text("  мин", 15f, p.muted))
+        hourColumn.addView(text("ЧАСЫ", 11f, p.muted, true))
+        minuteColumn.addView(text("МИНУТЫ", 11f, p.muted, true))
+        hoursPicker = HorizontalWheelPicker(this, 0, 99, 0, p.text, p.muted)
+        minutesPicker = HorizontalWheelPicker(this, 0, 59, 30, p.text, p.muted)
+        hourColumn.addView(hoursPicker, LinearLayout.LayoutParams(dp(132), -2))
+        minuteColumn.addView(minutesPicker, LinearLayout.LayoutParams(dp(132), -2))
+        timeRow.addView(hourColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        timeRow.addView(text(":", 25f, p.accent, true))
+        timeRow.addView(minuteColumn, LinearLayout.LayoutParams(0, -2, 1f))
         setupCard.addView(timeRow)
         addGap(setupCard, 5)
         daily = Switch(this).apply {
@@ -213,35 +196,6 @@ class MainActivity : Activity() {
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
         addGap(root, 8)
 
-        val permissionsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        exactAlarmButton = makeButton("", p.surface) {
-            openExactAlarmSettings()
-        }.apply {
-            setTextColor(p.text)
-            textSize = 12f
-            setPadding(dp(6), dp(9), dp(6), dp(9))
-        }
-        mediaAccessButton = makeButton("", p.surface) {
-            try {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Открой настройки доступа к уведомлениям и включи управление воспроизведением", Toast.LENGTH_LONG).show()
-            }
-        }.apply {
-            setTextColor(p.text)
-            textSize = 12f
-            setPadding(dp(6), dp(9), dp(6), dp(9))
-        }
-        permissionsRow.addView(exactAlarmButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
-        permissionsRow.addView(mediaAccessButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
-        root.addView(permissionsRow, LinearLayout.LayoutParams(-1, -2))
-        updateExactAlarmButton()
-        updateMediaAccessButton()
-        addGap(root, 8)
-
         val themeButton = makeButton("Сменить оформление", p.surface) {
             themeIndex = (themeIndex + 1) % palettes.size
             prefs.edit().putInt("theme", themeIndex).apply()
@@ -252,6 +206,61 @@ class MainActivity : Activity() {
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
         setContentView(root)
         updateCountdown()
+    }
+
+    private fun maybeStartPermissionFlow() {
+        if (prefs.getBoolean("permission_intro_done", false)) return
+        val notificationsOk = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (notificationsOk && hasExactAlarmAccess() && MediaSessionStopper.hasAccess(this)) {
+            prefs.edit().putBoolean("permission_intro_done", true).apply()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Разрешения таймера")
+            .setMessage("Для работы таймера в фоне нужны разрешения на уведомления, точные будильники и управление воспроизведением музыки. Сейчас последовательно откроются необходимые системные настройки.")
+            .setNegativeButton("Позже") { _, _ ->
+                prefs.edit().putBoolean("permission_intro_done", true).apply()
+            }
+            .setPositiveButton("Продолжить") { _, _ ->
+                prefs.edit().putBoolean("permission_intro_done", true).putInt("permission_step", 0).apply()
+                permissionFlowActive = true
+                continuePermissionFlow()
+            }
+            .show()
+    }
+
+    private fun continuePermissionFlow() {
+        if (!permissionFlowActive) return
+        val step = prefs.getInt("permission_step", 0)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            step <= 0) {
+            prefs.edit().putInt("permission_step", 1).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
+            return
+        }
+        if (!hasExactAlarmAccess() && step <= 1) {
+            prefs.edit().putInt("permission_step", 2).apply()
+            openExactAlarmSettings()
+            return
+        }
+        if (!MediaSessionStopper.hasAccess(this) && step <= 2) {
+            prefs.edit().putInt("permission_step", 3).apply()
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Включи доступ к управлению воспроизведением в системных настройках", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        permissionFlowActive = false
+        Toast.makeText(this, "Проверка разрешений завершена", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 100 && permissionFlowActive) continuePermissionFlow()
     }
 
     private fun hasExactAlarmAccess(): Boolean {
@@ -269,24 +278,6 @@ class MainActivity : Activity() {
             startActivity(intent)
         } catch (_: Exception) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-        }
-    }
-
-    private fun updateExactAlarmButton() {
-        if (!::exactAlarmButton.isInitialized) return
-        exactAlarmButton.text = if (hasExactAlarmAccess()) {
-            "Точный таймер: включён"
-        } else {
-            "Разрешить точный таймер"
-        }
-    }
-
-    private fun updateMediaAccessButton() {
-        if (!::mediaAccessButton.isInitialized) return
-        mediaAccessButton.text = if (MediaSessionStopper.hasAccess(this)) {
-            "Доступ к управлению музыкой: включён"
-        } else {
-            "Разрешить остановку музыки"
         }
     }
 
@@ -362,8 +353,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Разреши точные будильники и затем снова запусти таймер", Toast.LENGTH_LONG).show()
             return
         }
-        val h = hours.text.toString().toLongOrNull() ?: 0L
-        val m = minutes.text.toString().toLongOrNull() ?: 0L
+        val h = hoursPicker.value.toLong()
+        val m = minutesPicker.value.toLong()
         if (h < 0 || m < 0 || (h == 0L && m == 0L)) {
             Toast.makeText(this, "Укажи время больше нуля", Toast.LENGTH_SHORT).show()
             return
