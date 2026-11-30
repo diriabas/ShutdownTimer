@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.SoundEffectConstants
 import android.view.VelocityTracker
@@ -79,17 +80,46 @@ class HorizontalWheelPicker(
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(4), dp(8), dp(4))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0x263F8FD8)
-            cornerRadius = dp(18).toFloat()
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFF667789.toInt(), 0xFF25384B.toInt(), 0xFF172636.toInt(), 0xFF40566B.toInt())
+        ).apply {
+            cornerRadius = dp(20).toFloat()
             setStroke(dp(1), accentColor)
         }
-        left.apply { textSize = 21f; setTextColor(sideColor); gravity = Gravity.CENTER; setOnTouchListener(touchListener) }
-        center.apply { textSize = 34f; setTextColor(mainColor); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setOnTouchListener(touchListener) }
-        right.apply { textSize = 21f; setTextColor(sideColor); gravity = Gravity.CENTER; setOnTouchListener(touchListener) }
-        addView(left, LayoutParams(0, dp(68), 1f))
-        addView(center, LayoutParams(0, dp(68), 1.5f))
-        addView(right, LayoutParams(0, dp(68), 1f))
+        elevation = dp(5).toFloat()
+        left.apply {
+            textSize = 22f
+            setTextColor(0xFF91A4B7.toInt())
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), 0xAA000000.toInt())
+            setOnTouchListener(touchListener)
+        }
+        center.apply {
+            textSize = 38f
+            setTextColor(0xFFFFF1C9.toInt())
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xFF344C61.toInt(), 0xFF172B3E.toInt(), 0xFF344C61.toInt())
+            ).apply {
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF9AB4C9.toInt())
+            }
+            setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), 0xCC000000.toInt())
+            setOnTouchListener(touchListener)
+        }
+        right.apply {
+            textSize = 22f
+            setTextColor(0xFF91A4B7.toInt())
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), 0xAA000000.toInt())
+            setOnTouchListener(touchListener)
+        }
+        addView(left, LayoutParams(0, dp(76), 1f))
+        addView(center, LayoutParams(0, dp(76), 1.5f))
+        addView(right, LayoutParams(0, dp(76), 1f))
         refresh()
     }
 
@@ -124,6 +154,7 @@ class HorizontalWheelPicker(
     private fun step(amount: Int) {
         val size = maxValue - minValue + 1
         value = minValue + ((value - minValue + amount) % size + size) % size
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         refresh()
     }
 
