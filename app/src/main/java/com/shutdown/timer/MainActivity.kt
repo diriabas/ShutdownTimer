@@ -348,6 +348,15 @@ class MainActivity : Activity() {
     }
 
     private fun startTimer() {
+        if (!MediaSessionStopper.hasAccess(this)) {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Включи доступ к управлению воспроизведением в настройках уведомлений", Toast.LENGTH_LONG).show()
+            }
+            Toast.makeText(this, "Сначала разреши управление музыкой, затем запусти таймер", Toast.LENGTH_LONG).show()
+            return
+        }
         if (!hasExactAlarmAccess()) {
             openExactAlarmSettings()
             Toast.makeText(this, "Разреши точные будильники и затем снова запусти таймер", Toast.LENGTH_LONG).show()
