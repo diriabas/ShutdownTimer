@@ -22,29 +22,35 @@ class HorizontalWheelPicker(
     private val center = TextView(context)
     private val right = TextView(context)
     private var downX = 0f
+    private val wheelTouchListener = OnTouchListener { view, event ->
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> { downX = event.x; true }
+            MotionEvent.ACTION_UP -> {
+                val dx = event.x - downX
+                if (abs(dx) > dp(18)) {
+                    step(if (dx < 0) 1 else -1)
+                } else if (view === left) {
+                    step(-1)
+                } else if (view === right) {
+                    step(1)
+                }
+                true
+            }
+            else -> true
+        }
+    }
 
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
         setPadding(dp(4), dp(3), dp(4), dp(3))
-        left.apply { textSize = 19f; setTextColor(sideColor); gravity = Gravity.CENTER; setOnClickListener { step(-1) } }
-        center.apply { textSize = 29f; setTextColor(mainColor); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
-        right.apply { textSize = 19f; setTextColor(sideColor); gravity = Gravity.CENTER; setOnClickListener { step(1) } }
+        left.apply { textSize = 19f; setTextColor(sideColor); gravity = Gravity.CENTER; setOnTouchListener(wheelTouchListener) }
+        center.apply { textSize = 29f; setTextColor(mainColor); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setOnTouchListener(wheelTouchListener) }
+        right.apply { textSize = 19f; setTextColor(sideColor); gravity = Gravity.CENTER; setOnTouchListener(wheelTouchListener) }
         addView(left, LayoutParams(0, dp(54), 1f))
         addView(center, LayoutParams(0, dp(54), 1.35f))
         addView(right, LayoutParams(0, dp(54), 1f))
         refresh()
-        setOnTouchListener { _, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> { downX = e.x; true }
-                MotionEvent.ACTION_UP -> {
-                    val dx = e.x - downX
-                    if (abs(dx) > dp(18)) step(if (dx < 0) 1 else -1)
-                    true
-                }
-                else -> true
-            }
-        }
     }
 
     fun setValue(v: Int) { value = v.coerceIn(minValue, maxValue); refresh() }
