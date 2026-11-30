@@ -219,8 +219,18 @@ class MainActivity : Activity() {
         root.addView(themeButton, LinearLayout.LayoutParams(-1, -2))
         addGap(root, 14)
         root.addView(text("Android не разрешает обычным приложениям самостоятельно выключать питание телефона или мобильные данные. По окончании таймера приложение покажет уведомление.", 12f, p.muted))
+        addGap(root, 18)
+        root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
         setContentView(scroll)
         updateCountdown()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun appVersionLabel(): String {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val versionName = info.versionName ?: "1.0"
+        val buildNumber = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        return "$versionName • сборка $buildNumber"
     }
 
     private fun currentStatus(): String = when {
