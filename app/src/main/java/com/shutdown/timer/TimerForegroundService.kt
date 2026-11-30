@@ -24,20 +24,32 @@ class TimerForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                @Suppress("DEPRECATION")
+                stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
             else -> {
                 val endAt = getSharedPreferences("timer", MODE_PRIVATE)
                     .getLong("trigger_at", 0L)
-                val notification = Notification.Builder(this, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                    .setContentTitle("Таймер выключения работает")
-                    .setContentText(if (endAt > 0L) "Осталось: " + remainingText(endAt) else "Ожидание завершения таймера")
-                    .setOngoing(true)
-                    .setCategory(Notification.CATEGORY_SERVICE)
-                    .build()
+                val content = if (endAt > 0L) "Осталось: " + remainingText(endAt) else "Ожидание завершения таймера"
+                val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Notification.Builder(this, CHANNEL_ID)
+                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                        .setContentTitle("Таймер выключения работает")
+                        .setContentText(content)
+                        .setOngoing(true)
+                        .setCategory(Notification.CATEGORY_SERVICE)
+                        .build()
+                } else {
+                    @Suppress("DEPRECATION")
+                    Notification.Builder(this)
+                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                        .setContentTitle("Таймер выключения работает")
+                        .setContentText(content)
+                        .setOngoing(true)
+                        .build()
+                }
                 startForeground(NOTIFICATION_ID, notification)
             }
         }
