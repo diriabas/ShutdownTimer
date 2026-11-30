@@ -3,7 +3,6 @@ package com.shutdown.timer
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.AlarmManager
-import android.app.TimePickerDialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -19,7 +18,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
@@ -28,7 +26,6 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("timer", Context.MODE_PRIVATE) }
     private lateinit var hoursPicker: HorizontalWheelPicker
     private lateinit var minutesPicker: HorizontalWheelPicker
-    private lateinit var daily: Switch
     private lateinit var status: TextView
     private lateinit var countdown: TextView
     private var themeIndex = 2
@@ -115,7 +112,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(p.background)
-            setPadding(dp(16), dp(10), dp(16), dp(12))
+            setPadding(dp(16), dp(30), dp(16), dp(12))
         }
 
         root.addView(text("ТАЙМЕР", 13f, p.accent, true))
@@ -148,36 +145,13 @@ class MainActivity : Activity() {
         }
         setupCard.addView(text("ВРЕМЯ ДО СИГНАЛА", 12f, p.muted, true))
         addGap(setupCard, 5)
-        val timeRow = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            orientation = LinearLayout.HORIZONTAL
-        }
-        val hourColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        val minuteColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        hourColumn.addView(text("ЧАСЫ", 11f, p.muted, true))
-        minuteColumn.addView(text("МИНУТЫ", 11f, p.muted, true))
-        hoursPicker = HorizontalWheelPicker(this, 0, 99, 0, p.text, p.muted)
-        minutesPicker = HorizontalWheelPicker(this, 0, 59, 30, p.text, p.muted)
-        hourColumn.addView(hoursPicker, LinearLayout.LayoutParams(dp(132), -2))
-        minuteColumn.addView(minutesPicker, LinearLayout.LayoutParams(dp(132), -2))
-        timeRow.addView(hourColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        timeRow.addView(text(":", 25f, p.accent, true))
-        timeRow.addView(minuteColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        setupCard.addView(timeRow)
-        addGap(setupCard, 5)
-        daily = Switch(this).apply {
-            text = "Ежедневное расписание"
-            textSize = 14f
-            setTextColor(p.text)
-            isChecked = prefs.getBoolean("daily", false)
-        }
-        setupCard.addView(daily)
+        hoursPicker = HorizontalWheelPicker(this, 0, 99, 0, p.text, p.muted, p.accent)
+        setupCard.addView(text("ЧАСЫ", 11f, p.muted, true))
+        setupCard.addView(hoursPicker, LinearLayout.LayoutParams(-1, -2))
+        addGap(setupCard, 9)
+        setupCard.addView(text("МИНУТЫ", 11f, p.muted, true))
+        minutesPicker = HorizontalWheelPicker(this, 0, 59, 30, p.text, p.muted, p.accent)
+        setupCard.addView(minutesPicker, LinearLayout.LayoutParams(-1, -2))
         root.addView(setupCard, LinearLayout.LayoutParams(-1, -2))
         addGap(root, 9)
 
@@ -291,7 +265,6 @@ class MainActivity : Activity() {
 
     private fun currentStatus(): String = when {
         prefs.getBoolean("paused", false) -> "НА ПАУЗЕ"
-        prefs.getBoolean("scheduled", false) && prefs.getBoolean("daily", false) -> "ЕЖЕДНЕВНОЕ РАСПИСАНИЕ"
         prefs.getBoolean("scheduled", false) -> "ТАЙМЕР РАБОТАЕТ"
         else -> "ТАЙМЕР НЕ ЗАПУЩЕН"
     }
@@ -360,14 +333,8 @@ class MainActivity : Activity() {
             return
         }
         prefs.edit().putBoolean("paused", false).putLong("remaining", 0L).apply()
-        if (daily.isChecked) {
-            TimePickerDialog(this, { _, hour, minute ->
-                TimerScheduler.scheduleDaily(this, hour, minute)
-                updateCountdown()
-            }, 23, 0, true).show()
-        } else {
-            TimerScheduler.schedule(this, (h * 60L + m) * 60_000L)
-            updateCountdown()
-        }
+        prefs.edit().putBoolean("daily", false).apply()
+        TimerScheduler.schedule(this, (h * 60L + m) * 60_000L)
+        updateCountdown()
     }
 }
