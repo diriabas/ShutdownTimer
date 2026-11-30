@@ -2,6 +2,7 @@ package com.shutdown.timer
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import java.util.Calendar
@@ -20,7 +21,11 @@ object TimerScheduler {
     fun schedule(context: Context, delayMillis: Long) {
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val triggerAt = System.currentTimeMillis() + delayMillis.coerceAtLeast(1000L)
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent(context))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarm.canScheduleExactAlarms()) {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent(context))
+        } else {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent(context))
+        }
         context.getSharedPreferences("timer", Context.MODE_PRIVATE).edit()
             .putBoolean("scheduled", true)
             .putLong("trigger_at", triggerAt)
