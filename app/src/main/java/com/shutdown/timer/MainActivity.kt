@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
@@ -133,7 +134,27 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(p.background)
-            setPadding(dp(16), dp(48), dp(16), dp(12))
+            // Insets are added below so content stays clear of Android system bars.
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setBackgroundColor(p.background)
+            addView(root, ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            @Suppress("DEPRECATION")
+            val topInset = insets.systemWindowInsetTop
+            @Suppress("DEPRECATION")
+            val bottomInset = insets.systemWindowInsetBottom
+            view.setPadding(dp(16), dp(16) + topInset, dp(16), dp(16) + bottomInset)
+            insets
         }
 
         root.addView(text("ТАЙМЕР", 13f, p.accent, true))
@@ -198,7 +219,8 @@ class MainActivity : Activity() {
         root.addView(themeButton, LinearLayout.LayoutParams(-1, -2))
         addGap(root, 8)
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
-        setContentView(root)
+        setContentView(scrollView)
+        scrollView.requestApplyInsets()
         updateCountdown()
     }
 
