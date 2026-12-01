@@ -79,7 +79,7 @@ class HorizontalWheelPicker(
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
-        setPadding(dp(8), dp(4), dp(8), dp(4))
+        setPadding(dp(6), dp(2), dp(6), dp(2))
         background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(0xFF667789.toInt(), 0xFF25384B.toInt(), 0xFF172636.toInt(), 0xFF40566B.toInt())
@@ -89,14 +89,14 @@ class HorizontalWheelPicker(
         }
         elevation = dp(5).toFloat()
         left.apply {
-            textSize = 22f
+            textSize = 18f
             setTextColor(0xFF91A4B7.toInt())
             gravity = Gravity.CENTER
             setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), 0xAA000000.toInt())
             setOnTouchListener(touchListener)
         }
         center.apply {
-            textSize = 38f
+            textSize = 30f
             setTextColor(0xFFFFF1C9.toInt())
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -111,15 +111,15 @@ class HorizontalWheelPicker(
             setOnTouchListener(touchListener)
         }
         right.apply {
-            textSize = 22f
+            textSize = 18f
             setTextColor(0xFF91A4B7.toInt())
             gravity = Gravity.CENTER
             setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), 0xAA000000.toInt())
             setOnTouchListener(touchListener)
         }
-        addView(left, LayoutParams(0, dp(76), 1f))
-        addView(center, LayoutParams(0, dp(76), 1.5f))
-        addView(right, LayoutParams(0, dp(76), 1f))
+        addView(left, LayoutParams(0, dp(54), 1f))
+        addView(center, LayoutParams(0, dp(54), 1.5f))
+        addView(right, LayoutParams(0, dp(54), 1f))
         refresh()
     }
 
