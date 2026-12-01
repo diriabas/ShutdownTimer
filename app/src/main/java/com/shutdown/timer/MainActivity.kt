@@ -130,12 +130,24 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val p = palette
+        // Match Android's bottom navigation bar to the selected app theme.
+        window.navigationBarColor = p.background
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (Color.luminance(p.background) > 0.5f) {
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        } else {
+            0
+        }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(p.background)
             // Insets are added below so content stays clear of Android system bars.
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
 
         val scrollView = ScrollView(this).apply {
@@ -153,23 +165,23 @@ class MainActivity : Activity() {
             val topInset = insets.systemWindowInsetTop
             @Suppress("DEPRECATION")
             val bottomInset = insets.systemWindowInsetBottom
-            view.setPadding(dp(16), dp(16) + topInset, dp(16), dp(16) + bottomInset)
+            view.setPadding(dp(12), dp(8) + topInset, dp(12), dp(8) + bottomInset)
             insets
         }
 
         root.addView(text("ТАЙМЕР", 13f, p.accent, true))
         addGap(root, 4)
-        root.addView(text("Выключения", 28f, p.text, true))
+        root.addView(text("Выключения", 24f, p.text, true))
         addGap(root, 6)
 
         val timerCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = rounded(p.surface, 24)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(p.surface, 20)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
         }
         timerCard.addView(text("ОСТАЛОСЬ ВРЕМЕНИ", 12f, p.muted, true))
-        countdown = text("--:--:--", 34f, p.text, true).apply {
+        countdown = text("--:--:--", 30f, p.text, true).apply {
             setPadding(0, dp(3), 0, dp(3))
             letterSpacing = 0.04f
         }
@@ -177,28 +189,28 @@ class MainActivity : Activity() {
         status = text(currentStatus(), 13f, p.accent, true)
         timerCard.addView(status)
         root.addView(timerCard, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 10)
+        addGap(root, 6)
 
         val setupCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(p.surface, 22)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(p.surface, 20)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
         }
         setupCard.addView(text("ВРЕМЯ ДО СИГНАЛА", 12f, p.muted, true))
-        addGap(setupCard, 5)
+        addGap(setupCard, 2)
         hoursPicker = HorizontalWheelPicker(this, 0, 99, 0, p.text, p.muted, p.accent)
         setupCard.addView(text("ЧАСЫ", 11f, p.muted, true))
         setupCard.addView(hoursPicker, LinearLayout.LayoutParams(-1, -2))
-        addGap(setupCard, 9)
+        addGap(setupCard, 4)
         setupCard.addView(text("МИНУТЫ", 11f, p.muted, true))
         minutesPicker = HorizontalWheelPicker(this, 0, 59, 30, p.text, p.muted, p.accent)
         setupCard.addView(minutesPicker, LinearLayout.LayoutParams(-1, -2))
         root.addView(setupCard, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 9)
+        addGap(root, 5)
 
         val start = makeButton("ЗАПУСТИТЬ ТАЙМЕР", p.accent) { startTimer() }
         root.addView(start, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 10)
+        addGap(root, 6)
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -209,7 +221,7 @@ class MainActivity : Activity() {
         controls.addView(pause, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         controls.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 8)
+        addGap(root, 4)
 
         val themeButton = makeButton("Сменить оформление", p.surface) {
             themeIndex = (themeIndex + 1) % palettes.size
@@ -217,7 +229,7 @@ class MainActivity : Activity() {
             buildUi()
         }
         root.addView(themeButton, LinearLayout.LayoutParams(-1, -2))
-        addGap(root, 8)
+        addGap(root, 4)
         root.addView(text("Версия ${appVersionLabel()}", 11f, p.muted))
         setContentView(scrollView)
         scrollView.requestApplyInsets()
