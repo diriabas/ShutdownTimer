@@ -194,7 +194,7 @@ class MainActivity : Activity() {
         val setupCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(p.surface, 20)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
         }
         setupCard.addView(text("ВРЕМЯ ДО СИГНАЛА", 12f, p.muted, true))
         addGap(setupCard, 2)
