@@ -50,7 +50,7 @@ class MainActivity : Activity() {
         Palette(0xFF10243A.toInt(), 0xFF1B3552.toInt(), 0xFF4A9BE8.toInt(), Color.WHITE, 0xFFB8CDE2.toInt(), 0xFF274766.toInt()),
         Palette(0xFFEAF4FC.toInt(), Color.WHITE, 0xFF3184C6.toInt(), 0xFF17324A.toInt(), 0xFF617D94.toInt(), 0xFFDCEBF7.toInt()),
         Palette(0xFF10291F.toInt(), 0xFF1C4432.toInt(), 0xFF45B77A.toInt(), Color.WHITE, 0xFFB6D8C4.toInt(), 0xFF285A42.toInt()),
-        Palette(0xFF101D2A.toInt(), 0x663B617A, 0xFF72C8E8.toInt(), Color.WHITE, 0xFFC0D8E5.toInt(), 0x665A7D91)
+        Palette(0xFF08131D.toInt(), 0xFF142A3A.toInt(), 0xFF78D5F2.toInt(), Color.WHITE, 0xFFC5DCE8.toInt(), 0xFF1B3A4D.toInt())
     )
     private val palette: Palette get() = palettes[themeIndex]
 
@@ -104,16 +104,16 @@ class MainActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    blend(palette.surface, Color.WHITE, 0.10f),
-                    palette.surface,
-                    blend(palette.surface, Color.BLACK, 0.12f)
+                    blend(color, Color.WHITE, 0.07f),
+                    color,
+                    blend(color, Color.BLACK, 0.20f)
                 )
             ).apply {
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), blend(palette.accent, Color.WHITE, 0.28f))
+                setStroke(dp(1), blend(palette.accent, Color.WHITE, 0.20f))
             }
             elevation = dp(3).toFloat()
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -177,8 +177,8 @@ class MainActivity : Activity() {
         val timerCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = rounded(p.surface, 20)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = rounded(p.surface, 18)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
         }
         timerCard.addView(text("ОСТАЛОСЬ ВРЕМЕНИ", 12f, p.muted, true))
         countdown = text("--:--:--", 30f, p.text, true).apply {
